@@ -299,20 +299,20 @@ export default function ApplyClient({
             applicationId,
         );
 
-        body.append(
-            "idDocument",
-            files.idDocument,
-        );
+        // Only append files that the applicant selected. Saved document
+        // URLs can be reused when a draft is resumed, but FormData cannot
+        // accept null values.
+        if (files.idDocument instanceof File) {
+            body.append("idDocument", files.idDocument);
+        }
 
-        body.append(
-            "qualificationDoc",
-            files.qualificationDoc,
-        );
+        if (files.qualificationDoc instanceof File) {
+            body.append("qualificationDoc", files.qualificationDoc);
+        }
 
-        body.append(
-            "cvDocument",
-            files.cvDocument,
-        );
+        if (files.cvDocument instanceof File) {
+            body.append("cvDocument", files.cvDocument);
+        }
 
         const response = await fetch(
             "/api/applications/upload-documents",
