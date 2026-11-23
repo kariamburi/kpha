@@ -125,6 +125,10 @@ export default async function PaymentCallbackPage({
         );
     }
 
+    if (existingApplication.reviewStatus !== "APPROVED") {
+        return <PaymentResult message="This application has not been approved for payment. Contact AHPK Secretariat." />;
+    }
+
     const missing = missingApplicationRequirements(existingApplication);
     if (missing.length) {
         console.error("PAYSTACK_CALLBACK_INCOMPLETE", { applicationId, missing });

@@ -48,14 +48,14 @@ export default async function ApplicationSuccessPage({
 
     /*
      * This success route is intended for
-     * completed free applications.
+     * submitted applications awaiting Secretariat review.
      */
     if (
-        application.paymentStatus !==
-        "PAID"
+        application.reviewStatus ===
+        "DRAFT"
     ) {
         return (
-            <SuccessError message="This application has not been completed yet." />
+            <SuccessError message="This application has not been submitted yet." />
         );
     }
 

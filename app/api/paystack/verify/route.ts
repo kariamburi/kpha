@@ -70,13 +70,17 @@ export async function GET(req: Request) {
             );
         }
 
+        if (application.reviewStatus !== "APPROVED" || paystackData.data.currency !== "KES" ||
+            Number(paystackData.data.amount) !== Math.round((application.category?.annualFee ?? 0) * 100)) {
+            return NextResponse.json({ ok: false, error: "Payment does not match an approved application." }, { status: 400 });
+        }
         const updatedApplication = await prisma.membershipApplication.update({
             where: {
                 id: application.id,
             },
             data: {
                 paymentStatus: "PAID",
-                status: "PENDING",
+
             },
             include: {
                 category: true,

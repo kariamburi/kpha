@@ -25,6 +25,13 @@ enum UserStatus {
   SUSPENDED
 }
 
+enum ApplicationReviewStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
 enum ApplicationStatus {
   PENDING
   APPROVED
@@ -137,6 +144,13 @@ model MembershipApplication {
   paymentStatus    PaymentStatus @default(PENDING)
 
   status  ApplicationStatus @default(PENDING)
+  reviewStatus ApplicationReviewStatus @default(DRAFT)
+  submittedAt DateTime?
+  reviewedAt DateTime?
+  paymentToken String? @unique
+  resumeTokenHash String? @unique
+  resumeTokenExpiresAt DateTime?
+  resumeRequestedAt DateTime?
   remarks String?
 
   user     User?               @relation(fields: [userId], references: [id])

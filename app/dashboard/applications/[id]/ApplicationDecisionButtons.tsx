@@ -4,15 +4,21 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
     approveApplication,
+    approveApplicationForPayment,
+    resendApplicationPaymentEmail,
     rejectApplication,
 } from "./actions";
 
 export default function ApplicationDecisionButtons({
     applicationId,
     status,
+    reviewStatus,
+    paymentStatus,
 }: {
     applicationId: string;
     status: string;
+    reviewStatus: string;
+    paymentStatus: string;
 }) {
     const router = useRouter();
     const [pending, startTransition] = useTransition();
@@ -29,7 +35,7 @@ export default function ApplicationDecisionButtons({
         startTransition(async () => {
             try {
                 const res: any =
-                    await approveApplication(applicationId);
+                    await (reviewStatus === "SUBMITTED" ? approveApplicationForPayment(applicationId) : approveApplication(applicationId));
 
                 if (!res?.ok) {
                     setError(
@@ -54,6 +60,25 @@ export default function ApplicationDecisionButtons({
                 setError(
                     "A server error occurred while approving the application."
                 );
+            }
+        });
+    }
+
+    function handleResendPaymentEmail() {
+        setError("");
+        setSuccess("");
+        startTransition(async () => {
+            try {
+                const res = await resendApplicationPaymentEmail(applicationId);
+                if (!res.ok) {
+                    setError(res.error || "Failed to resend payment email.");
+                    return;
+                }
+                setSuccess(res.message || "Payment email resent.");
+                router.refresh();
+            } catch (error) {
+                console.error("PAYMENT_EMAIL_RESEND_CLIENT_ERROR", error);
+                setError("Unable to resend email. Check the server logs.");
             }
         });
     }
@@ -110,18 +135,17 @@ export default function ApplicationDecisionButtons({
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p className="text-sm font-black text-slate-900">
-                    Final Decision
+                    Application Review &amp; Activation
                 </p>
 
                 <p className="mt-1 text-xs font-semibold text-slate-500">
-                    Approving creates the member record and
-                    generates the certificate.
+                    First approve the review. Payment is requested only after review approval; final activation creates the member and certificate.
                 </p>
 
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                     <button
                         type="button"
-                        disabled={pending || approved}
+                        disabled={pending || approved || reviewStatus === "REJECTED" || reviewStatus === "DRAFT" || (reviewStatus === "APPROVED" && paymentStatus !== "PAID")}
                         onClick={handleApprove}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -131,12 +155,16 @@ export default function ApplicationDecisionButtons({
                             ? "Already Approved"
                             : pending
                                 ? "Please wait..."
-                                : "Approve Application"}
+                                : reviewStatus === "SUBMITTED"
+                                    ? "Approve Review & Request Payment"
+                                    : reviewStatus === "APPROVED" && paymentStatus !== "PAID"
+                                        ? "Awaiting Payment"
+                                        : "Activate Membership"}
                     </button>
 
                     <button
                         type="button"
-                        disabled={pending || rejected || approved}
+                        disabled={pending || rejected || approved || reviewStatus !== "SUBMITTED"}
                         onClick={handleReject}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -150,6 +178,16 @@ export default function ApplicationDecisionButtons({
                     </button>
                 </div>
             </div>
+                {reviewStatus === "APPROVED" && paymentStatus !== "PAID" && !approved && !rejected && (
+                    <button
+                        type="button"
+                        disabled={pending}
+                        onClick={handleResendPaymentEmail}
+                        className="mt-3 w-full rounded-xl border border-[#C1121F] bg-white px-5 py-3 text-sm font-black text-[#C1121F] hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {pending ? "Please wait..." : "Resend Payment Email"}
+                    </button>
+                )}
         </div>
     );
 }

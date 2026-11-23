@@ -4,15 +4,15 @@ import { prisma } from "@/lib/prisma";
 export async function POST(req: Request) {
     try {
         const {
-            applicationId,
+            paymentToken,
         } = await req.json();
 
-        if (!applicationId) {
+        if (!paymentToken) {
             return NextResponse.json(
                 {
                     ok: false,
                     error:
-                        "Application ID is required",
+                        "Payment authorization is required",
                 },
                 {
                     status: 400,
@@ -23,8 +23,7 @@ export async function POST(req: Request) {
         const application =
             await prisma.membershipApplication.findUnique({
                 where: {
-                    id:
-                        applicationId,
+                    paymentToken,
                 },
 
                 include: {
@@ -47,6 +46,10 @@ export async function POST(req: Request) {
                     status: 404,
                 },
             );
+        }
+
+        if (application.reviewStatus !== "APPROVED" || application.status === "REJECTED" || application.paymentStatus === "PAID") {
+            return NextResponse.json({ ok: false, error: "Payment is available only for reviewed and approved unpaid applications." }, { status: 403 });
         }
 
         if (!application.email) {

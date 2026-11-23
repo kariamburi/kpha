@@ -226,8 +226,8 @@ export default async function ApplicationsPage({
     const pendingApplications =
         applications.filter(
             (application) =>
-                application.status ===
-                "PENDING",
+                application.reviewStatus ===
+                "SUBMITTED",
         ).length;
 
     const approvedApplications =
@@ -663,6 +663,7 @@ export default async function ApplicationsPage({
                                             </td>
 
                                             <td className="whitespace-nowrap px-2 py-2">
+                                                <span className="mr-2 rounded bg-blue-50 px-2 py-1 text-xs font-bold text-blue-800">{app.reviewStatus?.replace(/_/g, " ") ?? "NOT REVIEWED"}</span>
                                                 <PaymentStatusBadge
                                                     status={
                                                         app.paymentStatus

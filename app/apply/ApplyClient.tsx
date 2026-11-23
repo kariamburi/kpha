@@ -4,11 +4,13 @@ import {
     type ReactNode,
     useMemo,
     useState,
+    useEffect,
 } from "react";
 
 import {
-    completeFreeApplication,
+    submitApplication,
     saveApplicationDraft,
+    getMyApplicationDraft,
 } from "./actions";
 
 import {
@@ -46,7 +48,7 @@ const steps = [
     "Personal Info",
     "Membership",
     "Documents",
-    "Payment",
+    "Review & Submit",
 ];
 
 export default function ApplyClient({
@@ -55,10 +57,15 @@ export default function ApplyClient({
     categories: Category[];
 }) {
     const [started, setStarted] = useState(false);
+    const [showDocumentsNotice, setShowDocumentsNotice] = useState(false);
     const [step, setStep] = useState(0);
     const [saving, setSaving] = useState(false);
     const [paying, setPaying] = useState(false);
     const [error, setError] = useState("");
+    const [resumeEmail, setResumeEmail] = useState("");
+    const [resumeInfo, setResumeInfo] = useState("");
+    const [resuming, setResuming] = useState(false);
+    const [savedInfo, setSavedInfo] = useState("");
 
     const [files, setFiles] = useState({
         idDocument: null as File | null,
@@ -97,6 +104,61 @@ export default function ApplyClient({
         qualificationDocUrl: "",
         cvDocumentUrl: "",
     });
+
+    useEffect(() => {
+        let active = true;
+        getMyApplicationDraft().then((draft) => {
+            if (!active || !draft) return;
+            setFormData({
+                applicationId: draft.applicationId,
+                fullName: draft.fullName ?? "", email: draft.email ?? "", phone: draft.phone ?? "",
+                idNumber: draft.idNumber ?? "", categoryId: draft.categoryId ?? "",
+                qualification: draft.qualification ?? "", institution: draft.institution ?? "",
+                position: draft.position ?? "", employer: draft.employer ?? "",
+                experience: draft.experience ?? "", dataProtectionConsent: draft.dataProtectionConsent,
+                idDocumentUrl: draft.idDocumentUrl ?? "", qualificationDocUrl: draft.qualificationDocUrl ?? "",
+                cvDocumentUrl: draft.cvDocumentUrl ?? "",
+            });
+            const personal = Boolean(draft.fullName && draft.email && draft.phone && draft.idNumber);
+            const professional = Boolean(draft.categoryId && draft.qualification && draft.institution && draft.position && draft.employer && draft.experience);
+            const documents = Boolean(draft.idDocumentUrl && draft.qualificationDocUrl && draft.cvDocumentUrl);
+            setStep(!personal ? 0 : !professional ? 1 : !documents ? 2 : 3);
+            setStarted(true);
+            setSavedInfo("Your saved application has been restored.");
+        }).catch(() => { /* recovery remains available by email */ });
+        return () => { active = false; };
+    }, []);
+
+    async function requestResumeLink() {
+        setResuming(true);
+        setResumeInfo("");
+        try {
+            const response = await fetch("/api/applications/resume/request", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: resumeEmail }),
+            });
+            const result = await response.json();
+            setResumeInfo(result.message || result.error || "Unable to send a link.");
+        } catch {
+            setResumeInfo("Unable to request a link right now.");
+        } finally { setResuming(false); }
+    }
+
+    async function saveAndExit() {
+        setError("");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+            setError("Enter your email address before saving, so you can recover your application later.");
+            return;
+        }
+        setSaving(true);
+        try {
+            await saveDraft();
+            setSavedInfo("Your progress is saved. Return to this browser or request a secure email link to resume.");
+            setStarted(false);
+            setStep(0);
+        } catch (e) { setError(e instanceof Error ? e.message : "Unable to save your application."); }
+        finally { setSaving(false); }
+    }
 
     const selectedCategory = useMemo(
         () =>
@@ -221,9 +283,9 @@ export default function ApplyClient({
         applicationId: string,
     ) {
         if (
-            !files.idDocument ||
-            !files.qualificationDoc ||
-            !files.cvDocument
+            (!files.idDocument && !formData.idDocumentUrl) ||
+            (!files.qualificationDoc && !formData.qualificationDocUrl) ||
+            (!files.cvDocument && !formData.cvDocumentUrl)
         ) {
             throw new Error(
                 "Please upload ID copy, certificate and CV.",
@@ -373,18 +435,17 @@ export default function ApplyClient({
          * STEP 3:
          * Documents
          */
-        if (
-            step === 2 &&
-            (
-                !files.idDocument ||
-                !files.qualificationDoc ||
-                !files.cvDocument
-            )
-        ) {
-            setError(
-                "Please upload ID copy, certificate and CV.",
-            );
-
+        if (step === 2 && (
+            (!files.idDocument && !formData.idDocumentUrl) ||
+            (!files.qualificationDoc && !formData.qualificationDocUrl) ||
+            (!files.cvDocument && !formData.cvDocumentUrl)
+        )) {
+            setError("Please upload ID copy, certificate and CV.");
+            return;
+        }
+        if (step === 2 && (files.idDocument || files.qualificationDoc || files.cvDocument) &&
+            (!files.idDocument || !files.qualificationDoc || !files.cvDocument)) {
+            setError("To replace documents, please select all three files.");
             return;
         }
 
@@ -401,7 +462,7 @@ export default function ApplyClient({
             const applicationId =
                 await saveDraft();
 
-            if (step === 2) {
+            if (step === 2 && files.idDocument && files.qualificationDoc && files.cvDocument) {
                 const uploaded =
                     await uploadDocuments(
                         applicationId,
@@ -429,78 +490,7 @@ export default function ApplyClient({
         }
     }
 
-    async function handlePaystackPayment() {
-        setError("");
-
-        if (!selectedCategory) {
-            setError(
-                "Please select a membership category first.",
-            );
-
-            return;
-        }
-
-        if (
-            !formData.dataProtectionConsent
-        ) {
-            setError(
-                "You must provide data protection consent before submitting your application.",
-            );
-
-            return;
-        }
-
-        if (!requireCompleteBeforeSubmission()) return;
-
-        setPaying(true);
-
-        try {
-            const applicationId =
-                await saveDraft();
-
-            const response = await fetch(
-                "/api/paystack/initialize",
-                {
-                    method: "POST",
-
-                    headers: {
-                        "Content-Type":
-                            "application/json",
-                    },
-
-                    body: JSON.stringify({
-                        applicationId,
-                    }),
-                },
-            );
-
-            const data =
-                await response.json();
-
-            if (
-                !response.ok ||
-                !data.ok
-            ) {
-                setError(
-                    data.error ||
-                    "Failed to start payment.",
-                );
-
-                return;
-            }
-
-            window.location.href =
-                data.authorizationUrl;
-        } catch {
-            setError(
-                "Failed to start payment. Try again.",
-            );
-        } finally {
-            setPaying(false);
-        }
-    }
-
-    async function handleFreeCompletion() {
+    async function handleSubmitApplication() {
         setError("");
 
         if (!selectedCategory) {
@@ -534,7 +524,7 @@ export default function ApplyClient({
                 await saveDraft();
 
             const result =
-                await completeFreeApplication(
+                await submitApplication(
                     applicationId,
                 );
 
@@ -584,7 +574,7 @@ export default function ApplyClient({
                         <div className="mt-5 max-w-4xl">
                             <h1 className="text-4xl font-black leading-tight tracking-tight sm:text-5xl">Apply for AHPK Membership</h1>
                             <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg">
-                                Review the registration requirements and prepare your information and documents before starting your application.
+                                Review membership requirements and annual fees. Submit your application for Secretariat approval before making any payment.
                             </p>
                         </div>
                     </div>
@@ -596,7 +586,7 @@ export default function ApplyClient({
                             <section className="border-t-4 border-[#C8102E] pt-4">
                                 <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Before you start</h2>
                                 <p className="mt-2 text-sm leading-7 text-slate-600 sm:text-base">
-                                    The online registration has four steps: Personal Information, Membership Details, Documents, and Review &amp; Payment (where applicable).
+                                    The online registration has four steps: Personal Information, Membership Details, Documents, and Review &amp; Submit. AHPK will review your application before requesting any payment.
                                 </p>
                                 <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-7 text-slate-700 marker:text-[#C8102E] sm:text-base">
                                     <li><strong className="text-slate-950">Personal details:</strong> Your legal name, email address, phone number, and national ID or passport number.</li>
@@ -604,19 +594,30 @@ export default function ApplyClient({
                                     <li><strong className="text-slate-950">Education:</strong> Your highest relevant qualification and the institution attended.</li>
                                     <li><strong className="text-slate-950">Professional background:</strong> Your current position, employer, and a short description of your experience.</li>
                                     <li><strong className="text-slate-950">Supporting documents:</strong> A readable ID/passport copy, relevant certificate, and current CV or professional profile (PDF, JPG, or PNG).</li>
-                                    <li><strong className="text-slate-950">Final review:</strong> Data protection consent and any applicable online membership fee.</li>
+                                    <li><strong className="text-slate-950">Final review:</strong> Data protection consent, followed by Secretariat review before any fee is requested.</li>
                                 </ul>
                             </section>
 
                             <section className="border-t border-slate-300 pt-4">
-                                <h2 className="text-2xl font-black tracking-tight">Membership categories</h2>
-                                <p className="mt-2 text-sm leading-6 text-slate-600">Available options and annual fees are loaded directly from AHPK's active membership categories.</p>
+                                <h2 className="text-2xl font-black tracking-tight">Membership Categories &amp; Annual Fees</h2>
+                                <p className="mt-2 text-sm leading-6 text-slate-600">
+                                    Review the membership categories and annual fees below. Select the category that best matches your qualifications and professional experience.
+                                </p>
+                                <div role="note" className="mt-4 border-l-4 border-[#C8102E] bg-red-50 px-4 py-3">
+                                    <div className="flex items-start gap-2">
+                                        <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#C8102E]" />
+                                        <p className="text-sm leading-6 text-slate-800">
+                                            <strong className="text-slate-950">No payment is required to apply.</strong>{" "}
+                                            The AHPK Secretariat will review your application and confirm your membership category first. If approved, you will receive instructions to pay the applicable annual fee.
+                                        </p>
+                                    </div>
+                                </div>
                                 {categories.length ? (
                                     <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-[#C8102E]">
                                         {categories.map((category) => (
                                             <li key={category.id} className="text-sm leading-7 text-slate-700">
                                                 <strong className="text-slate-950">{category.name}</strong>{" — "}
-                                                {category.annualFee <= 0 ? "No online fee" : `KES ${category.annualFee.toLocaleString()} per year`}
+                                                {category.annualFee <= 0 ? "No annual fee" : `KES ${category.annualFee.toLocaleString()} per year`}
                                                 {category.description ? <span className="block text-slate-500">{category.description}</span> : null}
                                             </li>
                                         ))}
@@ -630,17 +631,53 @@ export default function ApplyClient({
                             </section>
 
                             <section className="border-t border-slate-300 pt-4">
-                                <h2 className="text-2xl font-black tracking-tight">Ready to register?</h2>
+                                <h2 className="text-2xl font-black tracking-tight">Continue Saved Application</h2>
+                                <p className="mt-2 text-sm text-slate-600">Already entered your details? We can send a secure one-time continuation link to your registered email.</p>
+                                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                                    <input type="email" value={resumeEmail} onChange={(event) => setResumeEmail(event.target.value)} placeholder="Your registered email" aria-label="Registered email" className="min-h-11 w-full border border-slate-300 px-3 text-sm" />
+                                    <button type="button" disabled={resuming || !resumeEmail.trim()} onClick={requestResumeLink} className="min-h-11 shrink-0 bg-slate-900 px-5 text-sm font-bold text-white disabled:opacity-50">{resuming ? "Sending..." : "Email Resume Link"}</button>
+                                </div>
+                                {resumeInfo && <p role="status" className="mt-2 text-sm text-slate-700">{resumeInfo}</p>}
+                                {savedInfo && <p role="status" className="mt-2 text-sm font-bold text-emerald-700">{savedInfo}</p>}
+                            </section>
+                            <section className="border-t border-slate-300 pt-4">
+                                <h2 className="text-2xl font-black tracking-tight">How Membership Registration Works</h2>
+                                <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+                                    <li className="border border-slate-200 p-4">
+                                        <FileText aria-hidden="true" className="h-6 w-6 text-[#C8102E]" />
+                                        <h3 className="mt-2 text-sm font-black text-slate-950">1. Apply</h3>
+                                        <p className="mt-1 text-xs leading-5 text-slate-600">Complete the form and upload your supporting documents.</p>
+                                    </li>
+                                    <li className="border border-slate-200 p-4">
+                                        <FileCheck2 aria-hidden="true" className="h-6 w-6 text-[#C8102E]" />
+                                        <h3 className="mt-2 text-sm font-black text-slate-950">2. Review</h3>
+                                        <p className="mt-1 text-xs leading-5 text-slate-600">The Secretariat assesses your application and confirms your category.</p>
+                                    </li>
+                                    <li className="border border-slate-200 p-4">
+                                        <CreditCard aria-hidden="true" className="h-6 w-6 text-[#C8102E]" />
+                                        <h3 className="mt-2 text-sm font-black text-slate-950">3. Pay (if applicable)</h3>
+                                        <p className="mt-1 text-xs leading-5 text-slate-600">Pay the approved category fee only after approval. No payment for no-fee categories.</p>
+                                    </li>
+                                </ol>
+                                <p className="mt-3 flex items-start gap-2 text-sm font-semibold leading-6 text-emerald-800">
+                                    <CheckCircle2 aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />
+                                    Application submission is free. Any applicable membership fee is payable only after approval.
+                                </p>
+                            </section>
+                            <section className="border-t border-slate-300 pt-4">
+                                <h2 className="text-2xl font-black tracking-tight">Ready to Apply for AHPK Membership?</h2>
                                 <p className="mt-2 text-sm leading-7 text-slate-600">
-                                    Please check that your documents are available before continuing. Your application will be saved as you complete the steps, and payment, if required, is handled in the final step.
+                                    Start by providing your personal details, selecting a membership category and uploading your required documents. You can save your progress and return later.
+                                </p>
+                                <p className="mt-2 text-sm font-semibold leading-7 text-slate-800">
+                                    No payment is required at this stage. Once the Secretariat approves your application and confirms your membership category, payment instructions will be provided if a fee applies.
                                 </p>
                                 <button
                                     type="button"
                                     disabled={categories.length === 0}
                                     onClick={() => {
                                         setError("");
-                                        setStarted(true);
-                                        window.scrollTo({ top: 0, behavior: "smooth" });
+                                        setShowDocumentsNotice(true);
                                     }}
                                     className="group mt-4 inline-flex min-h-12 items-center justify-center gap-2 bg-[#C8102E] px-7 text-sm font-black text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
@@ -670,6 +707,24 @@ export default function ApplyClient({
                         </aside>
                     </div>
                 </section>
+                {showDocumentsNotice && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation">
+                        <div role="dialog" aria-modal="true" aria-labelledby="documentsNoticeTitle" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+                            <h2 id="documentsNoticeTitle" className="text-2xl font-black text-slate-950">Documents required before applying</h2>
+                            <p className="mt-3 text-sm text-slate-700">Please have these documents ready to upload before starting your application:</p>
+                            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm font-semibold text-slate-800">
+                                <li>National ID or passport copy</li>
+                                <li>Professional or academic certificate copy</li>
+                                <li>Updated CV / professional profile</li>
+                            </ul>
+                            <p className="mt-4 text-sm text-slate-600">Accepted document formats: PDF, JPG and PNG. Applications are reviewed before any membership payment is requested.</p>
+                            <div className="mt-6 flex flex-wrap justify-end gap-3">
+                                <button type="button" onClick={() => setShowDocumentsNotice(false)} className="rounded-lg border border-slate-300 px-5 py-3 font-bold">Go Back</button>
+                                <button type="button" autoFocus onClick={() => { setShowDocumentsNotice(false); setStarted(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg bg-[#C8102E] px-5 py-3 font-bold text-white">I Have My Documents – Continue</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         );
     }
@@ -1197,7 +1252,7 @@ export default function ApplyClient({
                             ) : null}
 
                             {/* =========================================
-                                STEP 4 - REVIEW / PAYMENT
+                                STEP 4 - REVIEW / SUBMIT
                             ========================================= */}
                             {step === 3 ? (
                                 <StepCard
@@ -1212,12 +1267,12 @@ export default function ApplyClient({
                                     title={
                                         isFreeCategory
                                             ? "Review and Complete Application"
-                                            : "Review and Make Payment"
+                                            : "Review and Submit"
                                     }
                                     subtitle={
                                         isFreeCategory
                                             ? "Confirm your information, provide data protection consent and submit for review."
-                                            : "Confirm your information, provide data protection consent and proceed to secure online payment."
+                                            : "Confirm your information and submit for Secretariat approval. Payment is only requested after approval."
                                     }
                                 >
                                     {/* REVIEW */}
@@ -1282,7 +1337,7 @@ export default function ApplyClient({
 
                                         <div className="py-5">
                                             <p className="text-xs font-black uppercase tracking-[0.16em] text-[#C8102E]">
-                                                Amount payable
+                                                Annual membership fee (only payable if approved)
                                             </p>
 
                                             <p className="mt-2 text-4xl font-black tracking-tight text-slate-950 sm:text-5xl">
@@ -1297,7 +1352,7 @@ export default function ApplyClient({
                                             <p className="mt-3 max-w-2xl text-sm font-medium leading-7 text-slate-600">
                                                 {isFreeCategory
                                                     ? "This category does not require online payment. Complete the application to submit it for Secretariat review."
-                                                    : "Payment is processed securely through Paystack. Your application will be submitted after successful payment confirmation."}
+                                                    : "No payment is needed now. The Secretariat will review your application and send payment instructions if approved."}
                                             </p>
 
                                             {!isFreeCategory ? (
@@ -1305,12 +1360,7 @@ export default function ApplyClient({
                                                     <LockKeyhole className="h-5 w-5 shrink-0 text-[#C8102E]" />
 
                                                     <p className="text-sm font-semibold text-slate-600">
-                                                        Payment
-                                                        details are
-                                                        handled
-                                                        securely by
-                                                        the payment
-                                                        provider.
+                                                        Payment will be handled securely after your application has been approved.
                                                     </p>
                                                 </div>
                                             ) : null}
@@ -1410,41 +1460,14 @@ export default function ApplyClient({
                                         </div>
                                     </div>
 
-                                    {isFreeCategory ? (
-                                        <PrimaryButton
-                                            loading={
-                                                paying
-                                            }
-                                            disabled={
-                                                !formData.dataProtectionConsent
-                                            }
-                                            onClick={
-                                                handleFreeCompletion
-                                            }
-                                            icon={
-                                                <CheckCircle2 />
-                                            }
-                                            idleLabel="Complete Application"
-                                            loadingLabel="Completing application..."
-                                        />
-                                    ) : (
-                                        <PrimaryButton
-                                            loading={
-                                                paying
-                                            }
-                                            disabled={
-                                                !formData.dataProtectionConsent
-                                            }
-                                            onClick={
-                                                handlePaystackPayment
-                                            }
-                                            icon={
-                                                <CreditCard />
-                                            }
-                                            idleLabel="Continue to Secure Payment"
-                                            loadingLabel="Starting secure payment..."
-                                        />
-                                    )}
+                                    <PrimaryButton
+                                        loading={paying}
+                                        disabled={!formData.dataProtectionConsent}
+                                        onClick={handleSubmitApplication}
+                                        icon={<CheckCircle2 />}
+                                        idleLabel="Submit Application for Review"
+                                        loadingLabel="Submitting application..."
+                                    />
                                 </StepCard>
                             ) : null}
 
@@ -1467,6 +1490,11 @@ export default function ApplyClient({
                                     <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
 
                                     Previous Step
+                                </button>
+
+                                <button type="button" onClick={saveAndExit} disabled={saving || paying}
+                                    className="min-h-11 border border-slate-900 bg-white px-5 text-sm font-black text-slate-900 disabled:opacity-50">
+                                    {saving ? "Saving..." : "Save and Exit"}
                                 </button>
 
                                 {step <
@@ -1494,6 +1522,8 @@ export default function ApplyClient({
                                 ) : null}
                             </div>
                         </section>
+
+                        {savedInfo && <p role="status" className="mt-3 text-sm font-semibold text-emerald-700">{savedInfo}</p>}
 
                         {/* =============================================
                             SIDEBAR

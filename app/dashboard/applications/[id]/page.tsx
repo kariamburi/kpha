@@ -70,12 +70,13 @@ export default async function ApplicationDetailsPage({
                         <p className="mt-2 text-sm font-semibold text-slate-500">
                             Submitted on{" "}
                             {formatDate(
-                                application.createdAt,
+                                application.submittedAt,
                             )}
                         </p>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                        <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800">Review: {application.reviewStatus.replace(/_/g, " ")}</span>
                         <ApplicationStatusBadge
                             status={
                                 application.status
@@ -317,40 +318,17 @@ export default async function ApplicationDetailsPage({
                         </h3>
 
                         <p className="mt-1 text-sm font-semibold text-slate-500">
-                            Approve only after
-                            confirming payment,
-                            reviewing the applicant's
-                            information and documents,
-                            and confirming data
-                            protection consent.
+                            Review applicant details and documents first. Request payment only after approval; activate membership after confirmed payment.
                         </p>
 
-                        {application.paymentStatus !==
-                            "PAID" ? (
-                            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
-                                Payment is not
-                                confirmed. This
-                                application cannot be
-                                approved yet.
-                            </div>
-                        ) : !hasConsent ? (
-                            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold leading-6 text-red-800">
-                                Data protection
-                                consent has not been
-                                recorded. This
-                                application should not
-                                be approved until the
-                                required consent has
-                                been provided.
-                            </div>
+                        {!hasConsent ? (
+                            <p className="mt-4 text-sm font-bold text-red-700">Data protection consent is missing.</p>
                         ) : (
                             <ApplicationDecisionButtons
-                                applicationId={
-                                    application.id
-                                }
-                                status={
-                                    application.status
-                                }
+                                applicationId={application.id}
+                                status={application.status}
+                                reviewStatus={application.reviewStatus}
+                                paymentStatus={application.paymentStatus}
                             />
                         )}
                     </div>

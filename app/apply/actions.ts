@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { currentDraftId, setDraftSession } from "@/lib/application-draft-session";
 import { missingApplicationRequirements, normalizeIdentity } from "./application-validation";
 import { createAuditLog } from "@/lib/audit";
 import { notifyAdminsOfPendingApplication } from "@/lib/application-notifications";
@@ -37,13 +38,17 @@ export async function saveApplicationDraft(
 ) {
     try {
         // Do not let the public application flow edit a previously completed record.
+        const authorizedDraftId = await currentDraftId();
         if (payload.applicationId) {
+            if (authorizedDraftId !== payload.applicationId) {
+                return { ok: false, error: "Your draft session has expired. Use Continue Saved Application to verify your email." };
+            }
             const current = await prisma.membershipApplication.findUnique({
                 where: { id: payload.applicationId },
-                select: { paymentStatus: true },
+                select: { paymentStatus: true, reviewStatus: true },
             });
             if (!current) return { ok: false, error: "Application not found." };
-            if (current.paymentStatus === "PAID") {
+            if (current.reviewStatus !== "DRAFT") {
                 return { ok: false, error: "This application has already been submitted and cannot be edited." };
             }
         } else {
@@ -58,7 +63,7 @@ export async function saveApplicationDraft(
                 ] }, select: { id: true },
             });
             if (existing) {
-                return { ok: false, error: "An application with these details already exists. Contact the Secretariat to resume or check its status." };
+                return { ok: false, error: "An application already exists with these details. Use Continue Saved Application to recover your draft by email." };
             }
         }
 
@@ -228,10 +233,10 @@ export async function saveApplicationDraft(
             });
         }
 
+        await setDraftSession(application.id);
         return {
             ok: true,
-            applicationId:
-                application.id,
+            applicationId: application.id,
         };
     } catch (error) {
         console.error(
@@ -247,228 +252,54 @@ export async function saveApplicationDraft(
     }
 }
 
-export async function completeFreeApplication(
-    applicationId: string,
-) {
-    try {
-        if (!applicationId) {
-            return {
-                ok: false,
-                error:
-                    "Application ID is required.",
-            };
-        }
-
-        const application =
-            await prisma.membershipApplication.findUnique({
-                where: {
-                    id:
-                        applicationId,
-                },
-
-                include: {
-                    category:
-                        true,
-                },
-            });
-
-        if (!application) {
-            return {
-                ok: false,
-                error:
-                    "Application not found.",
-            };
-        }
-
-        if (!application.category) {
-            return {
-                ok: false,
-                error:
-                    "Membership category is required.",
-            };
-        }
-
-        if (
-            application.category
-                .annualFee > 0
-        ) {
-            return {
-                ok: false,
-                error:
-                    "This category requires payment.",
-            };
-        }
-
-        // Require the complete record, including all uploaded documents.
-        const missing = missingApplicationRequirements(application);
-        if (missing.length) return { ok: false, error: `Complete these requirements before submitting: ${missing.join(", ")}.` };
-
-        /*
-         * Required professional information.
-         */
-        if (
-            !application.qualification ||
-            !application.institution ||
-            !application.position ||
-            !application.employer ||
-            !application.experience
-        ) {
-            return {
-                ok: false,
-                error:
-                    "Please complete your education, current employment and professional experience details.",
-            };
-        }
-
-        /*
-         * Consent is mandatory.
-         */
-        if (
-            !application.dataProtectionConsent
-        ) {
-            return {
-                ok: false,
-                error:
-                    "Data protection consent is required before submitting the application.",
-            };
-        }
-
-        /*
-         * Prevent duplicate notifications if the
-         * browser submits the completion request
-         * more than once.
-         */
-        const alreadyCompleted =
-            application.paymentStatus ===
-            "PAID" &&
-            application.paymentReference ===
-            `FREE-${applicationId}`;
-
-        const updated =
-            alreadyCompleted
-                ? application
-                : await prisma.membershipApplication.update({
-                    where: {
-                        id:
-                            applicationId,
-                    },
-
-                    data: {
-                        paymentStatus:
-                            "PAID",
-
-                        paymentReference:
-                            `FREE-${applicationId}`,
-
-                        consentedAt:
-                            application.consentedAt ||
-                            new Date(),
-                    },
-
-                    include: {
-                        category:
-                            true,
-                    },
-                });
-
-        if (!alreadyCompleted) {
-            /*
-             * Audit successful completion.
-             */
-            try {
-                await createAuditLog({
-                    action:
-                        "FREE_APPLICATION_COMPLETED",
-
-                    entityType:
-                        "MembershipApplication",
-
-                    entityId:
-                        updated.id,
-
-                    metadata: {
-                        fullName:
-                            updated.fullName,
-
-                        email:
-                            updated.email,
-
-                        category:
-                            application
-                                .category
-                                .name,
-
-                        paymentStatus:
-                            updated.paymentStatus,
-
-                        paymentReference:
-                            updated.paymentReference,
-
-                        dataProtectionConsent:
-                            updated.dataProtectionConsent,
-
-                        consentedAt:
-                            updated.consentedAt,
-                    },
-                });
-            } catch (
-            auditError
-            ) {
-                console.error(
-                    "FREE_APPLICATION_AUDIT_ERROR",
-                    auditError,
-                );
-            }
-
-            /*
-             * =================================================
-             * ADMIN EMAIL NOTIFICATION
-             * =================================================
-             *
-             * Failure to send an email must NOT fail
-             * the applicant's completed application.
-             */
-            await notifyAdminsOfPendingApplication({
-                applicationId:
-                    updated.id,
-
-                fullName:
-                    updated.fullName,
-
-                email:
-                    updated.email,
-
-                phone:
-                    updated.phone,
-
-                categoryName:
-                    application
-                        .category
-                        .name,
-
-                position:
-                    updated.position,
-
-                employer:
-                    updated.employer,
-            });
-        }
-
-        return {
-            ok: true,
-            applicationId:
-                updated.id,
-        };
-    } catch (error) {
-        console.error(
-            "COMPLETE_FREE_APPLICATION_ERROR",
-            error,
-        );
-
-        return {
-            ok: false,
-            error:
-                "Failed to complete free application.",
-        };
+/** Applicant submits for review. Payment is deliberately not collected here. */
+export async function submitApplication(applicationId: string) {
+    if ((await currentDraftId()) !== applicationId) return { ok: false, error: "Please verify your email to continue this application." };
+    if (!applicationId) return { ok: false, error: "Application reference is required." };
+    const application = await prisma.membershipApplication.findUnique({
+        where: { id: applicationId }, include: { category: true },
+    });
+    if (!application?.category) return { ok: false, error: "Application or membership category not found." };
+    if (application.reviewStatus === "SUBMITTED" || application.reviewStatus === "APPROVED") {
+        return { ok: true, applicationId };
     }
+    if (application.reviewStatus !== "DRAFT") return { ok: false, error: "This application is not open for submission." };
+    const missing = missingApplicationRequirements(application);
+    if (missing.length) return { ok: false, error: `Complete these requirements: ${missing.join(", ")}.` };
+    const result = await prisma.membershipApplication.updateMany({
+        where: { id: applicationId, reviewStatus: "DRAFT" },
+        data: { reviewStatus: "SUBMITTED", submittedAt: new Date(), consentedAt: application.consentedAt ?? new Date() },
+    });
+    if (result.count !== 1) return { ok: false, error: "Application submission state changed. Please contact AHPK." };
+    await createAuditLog({ action: "APPLICATION_SUBMITTED_FOR_REVIEW", entityType: "MembershipApplication", entityId: applicationId });
+    try {
+        await notifyAdminsOfPendingApplication({
+            applicationId, fullName: application.fullName, email: application.email,
+            phone: application.phone, categoryName: application.category.name,
+            position: application.position, employer: application.employer,
+        });
+    } catch (error) { console.error("APPLICATION_REVIEW_NOTIFICATION_ERROR", error); }
+    return { ok: true, applicationId };
+}
+
+/** Legacy method name retained for callers; all categories now submit without charging. */
+export async function completeFreeApplication(applicationId: string) {
+    return submitApplication(applicationId);
+}
+
+/** Returns only the draft belonging to the applicant's signed HTTP-only session. */
+export async function getMyApplicationDraft() {
+    const id = await currentDraftId();
+    if (!id) return null;
+    const draft = await prisma.membershipApplication.findUnique({
+        where: { id },
+        select: {
+            id: true, reviewStatus: true, fullName: true, email: true, phone: true,
+            idNumber: true, categoryId: true, qualification: true, institution: true,
+            position: true, employer: true, experience: true, dataProtectionConsent: true,
+            idDocumentUrl: true, qualificationDocUrl: true, cvDocumentUrl: true,
+        },
+    });
+    if (!draft || draft.reviewStatus !== "DRAFT") return null;
+    return { ...draft, applicationId: draft.id };
 }
