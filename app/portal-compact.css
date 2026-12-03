@@ -1,0 +1,109 @@
+/* AHPK portal-only density. Unlayered intentionally: overrides Tailwind utilities
+   inside the two authenticated shells, not the public website or login. */
+.ahpk-portal { color: #182334; font-size: 14px; background: #f5f7fa; }
+.ahpk-portal-sidebar { border-right: 1px solid #e2e8f0; overflow-y: auto; }
+.ahpk-portal-brand { border-bottom: 1px solid #262626; }
+.ahpk-portal-header { min-height: 64px; }
+.ahpk-portal-header > div { min-height: 64px; }
+.ahpk-portal-content { min-width: 0; }
+.ahpk-portal :is(a,button,input,select,textarea):focus-visible { outline: 2px solid #b91c2b; outline-offset: 2px; }
+.ahpk-portal-content :is(.rounded-2xl,.rounded-3xl,.rounded-4xl,[class~="rounded-[28px]"],[class~="rounded-[32px]"],[class~="rounded-[24px]"]) { border-radius: 12px; }
+.ahpk-portal-content .shadow-sm { box-shadow: 0 1px 2px rgb(15 23 42 / 5%); }
+.ahpk-portal-content .font-black { font-weight: 700; }
+.ahpk-portal-content :is(p,span,label,div).font-semibold { font-weight: 500; }
+.ahpk-portal-content h1 { font-size: 23px; line-height: 1.3; letter-spacing: -.025em; }
+.ahpk-portal-content h2 { font-size: 18px; line-height: 1.4; letter-spacing: -.015em; }
+.ahpk-portal-content h3 { font-size: 15px; line-height: 1.4; }
+.ahpk-portal-content :is([class~="tracking-[0.25em]"],[class~="tracking-[0.35em]"],[class~="tracking-[0.18em]"]) { letter-spacing: .09em; }
+.ahpk-portal-content :is(p,span).text-sm { line-height: 1.45; }
+.ahpk-portal-content table { font-variant-numeric: tabular-nums; }
+.ahpk-portal-content th { font-weight: 600; }
+.ahpk-portal-content :is(th,td) { vertical-align: middle; }
+.ahpk-portal-content tbody tr:hover { background-color: #f8fafc; }
+.ahpk-portal-content :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]) { min-width: 0; }
+.ahpk-portal-content .p-4 { padding: 12px; }
+.ahpk-portal-content .p-5 { padding: 14px; }
+.ahpk-portal-content .p-6 { padding: 16px; }
+.ahpk-portal-content .p-7 { padding: 18px; }
+.ahpk-portal-content .p-8 { padding: 20px; }
+.ahpk-portal-content .p-10 { padding: 24px; }
+.ahpk-portal-content .p-12 { padding: 28px; }
+.ahpk-portal-content .px-4 { padding-inline: 12px; }
+.ahpk-portal-content .px-5 { padding-inline: 14px; }
+.ahpk-portal-content .px-6 { padding-inline: 16px; }
+.ahpk-portal-content .px-7 { padding-inline: 18px; }
+.ahpk-portal-content .px-8 { padding-inline: 20px; }
+.ahpk-portal-content .px-10 { padding-inline: 24px; }
+.ahpk-portal-content .px-12 { padding-inline: 28px; }
+.ahpk-portal-content .py-4 { padding-block: 12px; }
+.ahpk-portal-content .py-5 { padding-block: 14px; }
+.ahpk-portal-content .py-6 { padding-block: 16px; }
+.ahpk-portal-content .py-7 { padding-block: 18px; }
+.ahpk-portal-content .py-8 { padding-block: 20px; }
+.ahpk-portal-content .py-10 { padding-block: 24px; }
+.ahpk-portal-content .py-12 { padding-block: 28px; }
+.ahpk-portal-content .pb-4 { padding-bottom: 12px; }
+.ahpk-portal-content .pb-5 { padding-bottom: 14px; }
+.ahpk-portal-content .pb-6 { padding-bottom: 16px; }
+.ahpk-portal-content .pb-7 { padding-bottom: 18px; }
+.ahpk-portal-content .pb-8 { padding-bottom: 20px; }
+.ahpk-portal-content .pb-10 { padding-bottom: 24px; }
+.ahpk-portal-content .pb-12 { padding-bottom: 28px; }
+.ahpk-portal-content .pt-4 { padding-top: 12px; }
+.ahpk-portal-content .pt-5 { padding-top: 14px; }
+.ahpk-portal-content .pt-6 { padding-top: 16px; }
+.ahpk-portal-content .pt-7 { padding-top: 18px; }
+.ahpk-portal-content .pt-8 { padding-top: 20px; }
+.ahpk-portal-content .pt-10 { padding-top: 24px; }
+.ahpk-portal-content .pt-12 { padding-top: 28px; }
+.ahpk-portal-content .mt-4 { margin-top: 12px; }
+.ahpk-portal-content .mt-5 { margin-top: 14px; }
+.ahpk-portal-content .mt-6 { margin-top: 16px; }
+.ahpk-portal-content .mt-7 { margin-top: 18px; }
+.ahpk-portal-content .mt-8 { margin-top: 20px; }
+.ahpk-portal-content .mt-10 { margin-top: 24px; }
+.ahpk-portal-content .mt-12 { margin-top: 28px; }
+.ahpk-portal-content .mb-4 { margin-bottom: 12px; }
+.ahpk-portal-content .mb-5 { margin-bottom: 14px; }
+.ahpk-portal-content .mb-6 { margin-bottom: 16px; }
+.ahpk-portal-content .mb-7 { margin-bottom: 18px; }
+.ahpk-portal-content .mb-8 { margin-bottom: 20px; }
+.ahpk-portal-content .mb-10 { margin-bottom: 24px; }
+.ahpk-portal-content .mb-12 { margin-bottom: 28px; }
+.ahpk-portal-content .gap-4 { gap: 12px; }
+.ahpk-portal-content .gap-5 { gap: 14px; }
+.ahpk-portal-content .gap-6 { gap: 16px; }
+.ahpk-portal-content .gap-7 { gap: 18px; }
+.ahpk-portal-content .gap-8 { gap: 20px; }
+.ahpk-portal-content .gap-10 { gap: 24px; }
+.ahpk-portal-content .gap-12 { gap: 28px; }
+.ahpk-portal-content .space-y-4 > :not(:last-child) { margin-block-end: 12px; }
+.ahpk-portal-content .space-y-5 > :not(:last-child) { margin-block-end: 14px; }
+.ahpk-portal-content .space-y-6 > :not(:last-child) { margin-block-end: 16px; }
+.ahpk-portal-content .space-y-7 > :not(:last-child) { margin-block-end: 18px; }
+.ahpk-portal-content .space-y-8 > :not(:last-child) { margin-block-end: 20px; }
+
+@media (min-width: 768px) {
+  .ahpk-portal-content .md\:p-6 { padding: 16px; }
+  .ahpk-portal-content .md\:p-8 { padding: 20px; }
+  .ahpk-portal-content .md\:text-3xl { font-size: 24px; line-height: 1.3; }
+  .ahpk-portal-content :is(button,a).py-3 { padding-block: 8px; }
+  .ahpk-portal-content :is(input,select).py-3 { padding-block: 8px; }
+  .ahpk-portal-content :is(th,td).py-3 { padding-block: 8px; }
+  .ahpk-portal-content :is(th,td).py-4 { padding-block: 9px; }
+}
+.ahpk-member-home .ahpk-member-metric { padding: 12px; box-shadow: none; }
+.ahpk-member-metric > div:first-child { width: 32px; height: 32px; border-radius: 8px; }
+.ahpk-member-metric > p.mt-4 { margin-top: 8px; }
+.ahpk-member-metric > p.mt-2 { margin-top: 4px; font-size: 18px; line-height: 1.3; }
+.ahpk-member-quick-link > div:first-child { width: 34px; height: 34px; border-radius: 8px; }
+.ahpk-member-quick-link > h3.mt-5 { margin-top: 9px; }
+.ahpk-member-quick-link > p.mt-4 { margin-top: 8px; }
+@media (max-width: 767px) {
+  .ahpk-portal-content { padding: 12px; }
+  .ahpk-portal-content h1 { font-size: 21px; }
+  .ahpk-portal-content :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]) { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .ahpk-portal :is(button,a).inline-flex, .ahpk-portal-header :is(button,a):not([class~="absolute"]), .ahpk-portal nav a { min-height: 44px; }
+}

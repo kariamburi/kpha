@@ -186,7 +186,7 @@ export default async function MemberDashboardPage() {
             member={member}
             notifications={notifications}
         >
-            <div className="space-y-5">
+            <div className="ahpk-member-home space-y-5">
                 {/* =====================================================
                     DASHBOARD HEADER
                 ===================================================== */}
@@ -197,7 +197,7 @@ export default async function MemberDashboardPage() {
                                 Member Dashboard
                             </p>
 
-                            <h1 className="mt-2 truncate text-2xl font-black md:text-3xl">
+                            <h1 className="mt-2 break-words text-2xl font-black md:text-3xl">
                                 Welcome back,{" "}
                                 {member.fullName ||
                                     "AHPK Member"}
@@ -229,7 +229,7 @@ export default async function MemberDashboardPage() {
                     {/* =================================================
                         MEMBERSHIP SUMMARY
                     ================================================= */}
-                    <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5 lg:grid-cols-3">
                         <Card
                             icon={IdCard}
                             title="Category"
@@ -560,7 +560,7 @@ function Card({
     return (
         <div
             style={styles[tone]}
-            className="rounded-2xl border p-5 shadow-sm"
+            className="ahpk-member-metric rounded-2xl border p-5 shadow-sm"
         >
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/70 shadow-sm">
                 <Icon className="h-5 w-5" />
@@ -595,7 +595,7 @@ function QuickLink({
     return (
         <Link
             href={href}
-            className="group rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm transition hover:border-[#C1121F] hover:shadow-md"
+            className="ahpk-member-quick-link group rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm transition hover:border-[#C1121F] hover:shadow-md"
         >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-[#C1121F] transition group-hover:bg-[#C1121F] group-hover:text-white">
                 <Icon className="h-5 w-5" />

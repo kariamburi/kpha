@@ -30,13 +30,13 @@ export default function MobileMemberMenu({
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-2xl font-black text-white lg:hidden"
+                className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-2xl font-black text-white md:hidden"
             >
                 ☰
             </button>
 
             {open && (
-                <div className="fixed inset-0 z-50 lg:hidden">
+                <div className="fixed inset-0 z-50 md:hidden">
                     <button
                         type="button"
                         onClick={() => setOpen(false)}

@@ -124,11 +124,11 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
     }
 
     return (
-        <nav className="mt-4 flex h-[calc(100vh-7rem)] flex-col gap-1 overflow-y-auto px-3 pb-2">
+        <nav className="mt-2 flex h-[calc(100dvh-4.5rem)] flex-col gap-0.5 overflow-y-auto px-2 pb-2">
             <Link
                 href="/member/dashboard"
                 onClick={closeSections}
-                className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 py-3 text-sm font-black text-white transition hover:bg-[#C1121F]"
+                className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-[#111111] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#C1121F]"
             >
                 <span>←</span>
                 <span>Back to Member Portal</span>
@@ -136,7 +136,7 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
             {visibleMenu.map((item) => {
                 const active =
                     pathname === item.href ||
-                    (item.href !== "/" && pathname.startsWith(item.href + "/"));
+                    (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
 
                 if (item.children && item.children.length > 0) {
                     const isOpen = openSection === item.title || active;
@@ -146,21 +146,21 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
                             <button
                                 type="button"
                                 onClick={() => toggleSection(item.title)}
-                                className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-left transition ${active
+                                className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition ${active
                                     ? "bg-red-50 text-[#C1121F]"
                                     : "text-slate-600 hover:bg-red-50 hover:text-[#C1121F]"
                                     }`}
                             >
-                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-base leading-none">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-base leading-none">
                                     {item.icon}
                                 </span>
 
-                                <span className="flex-1 text-sm font-black leading-none">
+                                <span className="flex-1 text-sm font-semibold leading-none">
                                     {item.title}
                                 </span>
 
                                 <span
-                                    className={`text-xs font-black transition ${isOpen ? "rotate-180" : ""
+                                    className={`text-xs font-semibold transition ${isOpen ? "rotate-180" : ""
                                         }`}
                                 >
                                     ▾
@@ -176,7 +176,7 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
                                             <Link
                                                 key={child.href}
                                                 href={child.href}
-                                                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-black transition ${childActive
+                                                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${childActive
                                                     ? "bg-[#C1121F] text-white"
                                                     : "text-slate-500 hover:bg-red-50 hover:text-[#C1121F]"
                                                     }`}
@@ -198,7 +198,7 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
                         href={item.href}
                         title={item.title}
                         onClick={closeSections}
-                        className={`flex w-full items-center gap-2 rounded-xl px-4 py-2 transition ${active
+                        className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 transition ${active
                             ? "bg-red-50 text-[#C1121F]"
                             : "text-slate-600 hover:bg-red-50 hover:text-[#C1121F]"
                             }`}
@@ -207,7 +207,7 @@ export default function DashboardSidebarNav({ role }: { role: Role }) {
                             {item.icon}
                         </span>
 
-                        <span className="text-sm font-black leading-none">
+                        <span className="text-sm font-semibold leading-none">
                             {item.title}
                         </span>
                     </Link>

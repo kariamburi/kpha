@@ -35,21 +35,21 @@ export default function NotificationBell({
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="relative cursor-pointer flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white transition hover:bg-white/15"
+                className="relative cursor-pointer flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
             >
                 <Bell className="h-5 w-5" />
 
                 {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C1121F] px-1 text-[10px] font-black text-white ring-2 ring-[#111111]">
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C1121F] px-1 text-[10px] font-bold text-white ring-2 ring-[#111111]">
                         {unreadCount}
                     </span>
                 )}
             </button>
 
             {open && (
-                <div className="absolute right-0 top-14 z-50 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-950 shadow-2xl">
-                    <div className="border-b border-slate-200 px-5 py-4">
-                        <p className="text-sm font-black">Notifications</p>
+                <div className="fixed right-3 top-16 sm:absolute sm:right-0 sm:top-12 z-50 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-950 shadow-2xl">
+                    <div className="border-b border-slate-200 px-3 py-3">
+                        <p className="text-sm font-bold">Notifications</p>
                         <p className="mt-1 text-xs font-semibold text-slate-500">
                             {unreadCount} unread notification{unreadCount === 1 ? "" : "s"}
                         </p>
@@ -57,7 +57,7 @@ export default function NotificationBell({
 
                     <div className="max-h-[360px] overflow-y-auto p-3">
                         {notifications.length === 0 && (
-                            <p className="rounded-2xl bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
+                            <p className="rounded-lg bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">
                                 No notifications yet.
                             </p>
                         )}
@@ -67,11 +67,11 @@ export default function NotificationBell({
                                 key={item.id}
                                 href={`/member/notifications/${item.id}`}
                                 onClick={() => setOpen(false)}
-                                className="block rounded-2xl p-4 transition hover:bg-slate-50"
+                                className="block rounded-lg p-3 transition hover:bg-slate-50"
                             >
                                 <div className="flex items-center justify-between gap-3">
                                     <span
-                                        className={`rounded-full px-3 py-1 text-[10px] font-black ${item.read
+                                        className={`rounded-full px-3 py-1 text-[10px] font-bold ${item.read
                                             ? "bg-slate-100 text-slate-500"
                                             : "bg-green-100 text-green-700"
                                             }`}
@@ -84,7 +84,7 @@ export default function NotificationBell({
                                     </span>
                                 </div>
 
-                                <h3 className="mt-3 line-clamp-1 text-sm font-black text-slate-950">
+                                <h3 className="mt-3 line-clamp-1 text-sm font-bold text-slate-950">
                                     {item.title}
                                 </h3>
 
@@ -98,7 +98,7 @@ export default function NotificationBell({
                     <div className="border-t border-slate-200 p-3">
                         <Link
                             href="/member/notifications"
-                            className="block rounded-2xl bg-slate-950 px-4 py-3 text-center text-xs font-black text-white hover:bg-black"
+                            className="block rounded-lg bg-slate-950 px-4 py-3 text-center text-xs font-bold text-white hover:bg-black"
                         >
                             View all notifications
                         </Link>
