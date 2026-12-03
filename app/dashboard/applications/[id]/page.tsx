@@ -1,5 +1,9 @@
+import { normalizeIdentity } from "@/app/apply/application-validation";
+import { applicationFees } from "@/app/apply/membership-fees";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { getAuthUser } from "@/lib/auth";
+import { canManageApplications } from "@/lib/roles";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ApplicationDecisionButtons from "./ApplicationDecisionButtons";
 
@@ -20,6 +24,8 @@ export default async function ApplicationDetailsPage({
 }: {
     params: Promise<{ id: string }>;
 }) {
+    const actor = await getAuthUser();
+    if (!actor || !canManageApplications(actor.adminRole)) redirect("/dashboard");
     const { id } = await params;
 
     const application =
@@ -38,11 +44,32 @@ export default async function ApplicationDetailsPage({
         notFound();
     }
 
+    const email = (application.email ?? "").trim().toLowerCase();
+    const identity = normalizeIdentity(application.idNumber);
+    const candidates = await prisma.membershipApplication.findMany({
+        where: { id: { not: id } },
+        select: { id: true, email: true, idNumber: true, fullName: true, reviewStatus: true, paymentStatus: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+    });
+    const related = candidates.filter(record =>
+        (email && (record.email ?? "").trim().toLowerCase() === email) ||
+        (identity && normalizeIdentity(record.idNumber) === identity));
+
     const hasConsent =
         application.dataProtectionConsent === true;
 
     return (
         <div className="space-y-5">
+            {related.length > 0 && <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <h2 className="font-bold text-amber-900">Possible duplicate applications ({related.length})</h2>
+                <p className="mt-1 text-sm text-amber-900">Matching email or ID/passport. Review payment status and select the correct record before approving payment. Do not request payment twice.</p>
+                <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+                    {related.map(record => <Link key={record.id} href={`/dashboard/applications/${record.id}`} className="block rounded border border-amber-200 bg-white p-3 text-sm hover:underline">
+                        <span className="font-bold">{record.fullName || "Unnamed applicant"}</span> · {formatDate(record.createdAt)} · {record.reviewStatus} · Payment: {record.paymentStatus}
+                    </Link>)}
+                </div>
+            </section>}
+
             {/* =====================================================
                 HEADER
             ===================================================== */}
@@ -154,11 +181,13 @@ export default async function ApplicationDetailsPage({
                                 }
                             />
 
+                            <Info label="Registration Fee" value={`KES ${applicationFees(application).registration.toLocaleString()}`} />
+                            <Info label="Annual Membership Fee" value={`KES ${applicationFees(application).annual.toLocaleString()}`} />
                             <Info
-                                label="Annual Fee"
+                                label="Total Joining Fees"
                                 value={
                                     application.category
-                                        ? `KES ${application.category.annualFee.toLocaleString()}`
+                                        ? `KES ${applicationFees(application).total.toLocaleString()}`
                                         : null
                                 }
                             />
@@ -321,7 +350,7 @@ export default async function ApplicationDetailsPage({
                             Review applicant details and documents first. Request payment only after approval; activate membership after confirmed payment.
                         </p>
 
-                        {!hasConsent ? (
+                        {application.archivedAt ? <p className="mt-4 font-bold text-amber-700">Archived application. Restore before processing.</p> : !hasConsent ? (
                             <p className="mt-4 text-sm font-bold text-red-700">Data protection consent is missing.</p>
                         ) : (
                             <ApplicationDecisionButtons

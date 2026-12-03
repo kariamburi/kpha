@@ -1,3 +1,4 @@
+import { applicationFees } from "@/app/apply/membership-fees";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
@@ -110,7 +111,7 @@ export default async function PaymentsPage({
     const showRenewals = !type || type === "renewals";
 
     const applicationRevenue = applications.reduce((sum, app) => {
-        return sum + (app.category?.annualFee || 0);
+        return sum + applicationFees(app).total;
     }, 0);
 
     const renewalRevenue = renewalPayments.reduce((sum, payment) => {
@@ -274,7 +275,7 @@ export default async function PaymentsPage({
                                         </td>
 
                                         <td className="whitespace-nowrap px-2 py-2 font-semibold text-slate-900">
-                                            {money(app.category?.annualFee || 0)}
+                                            {money(applicationFees(app).total)}
                                         </td>
 
                                         <td className="whitespace-nowrap px-2 py-2 text-slate-600">

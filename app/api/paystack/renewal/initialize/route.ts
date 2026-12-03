@@ -17,7 +17,7 @@ export async function POST(req: Request) {
             include: { category: true },
         });
 
-        if (!member) {
+        if (!member || member.archivedAt) {
             return NextResponse.json(
                 { ok: false, error: "Member not found" },
                 { status: 404 }

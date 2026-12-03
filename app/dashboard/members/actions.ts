@@ -57,42 +57,4 @@ export async function createMember(formData: FormData) {
     revalidatePath("/dashboard/members");
 }
 
-export async function deleteMember(formData: FormData) {
-    const user = await getAuthUser();
-
-    if (!user || !isSuperAdmin(user.adminRole)) {
-        throw new Error("Unauthorized");
-    }
-
-    const id = String(formData.get("id") || "");
-
-    if (!id) {
-        throw new Error("Member ID is required");
-    }
-
-    await prisma.eventRegistration.deleteMany({
-        where: { memberId: id },
-    });
-
-    await prisma.notification.deleteMany({
-        where: { memberId: id },
-    });
-
-    await prisma.memberLoginOtp.deleteMany({
-        where: { memberId: id },
-    });
-
-    await prisma.certificate.deleteMany({
-        where: { memberId: id },
-    });
-
-    await prisma.payment.deleteMany({
-        where: { memberId: id },
-    });
-
-    await prisma.member.delete({
-        where: { id },
-    });
-
-    revalidatePath("/dashboard/members");
-}
+export async function deleteMember(_formData: FormData) { throw new Error("Use Archive, then confirmed permanent deletion from the archive."); }

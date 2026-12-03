@@ -1,5 +1,6 @@
 "use client";
 
+import { membershipFees } from "./membership-fees";
 import {
     type ReactNode,
     useMemo,
@@ -11,6 +12,7 @@ import {
     submitApplication,
     saveApplicationDraft,
     getMyApplicationDraft,
+    startNewApplication,
 } from "./actions";
 
 import {
@@ -41,6 +43,7 @@ type Category = {
     name: string;
     description: string | null;
     annualFee: number;
+    registrationFee: number;
     active: boolean;
 };
 
@@ -51,29 +54,7 @@ const steps = [
     "Review & Submit",
 ];
 
-export default function ApplyClient({
-    categories,
-}: {
-    categories: Category[];
-}) {
-    const [started, setStarted] = useState(false);
-    const [showDocumentsNotice, setShowDocumentsNotice] = useState(false);
-    const [step, setStep] = useState(0);
-    const [saving, setSaving] = useState(false);
-    const [paying, setPaying] = useState(false);
-    const [error, setError] = useState("");
-    const [resumeEmail, setResumeEmail] = useState("");
-    const [resumeInfo, setResumeInfo] = useState("");
-    const [resuming, setResuming] = useState(false);
-    const [savedInfo, setSavedInfo] = useState("");
-
-    const [files, setFiles] = useState({
-        idDocument: null as File | null,
-        qualificationDoc: null as File | null,
-        cvDocument: null as File | null,
-    });
-
-    const [formData, setFormData] = useState({
+const emptyForm = {
         applicationId: "",
 
         // Personal
@@ -103,7 +84,29 @@ export default function ApplyClient({
         idDocumentUrl: "",
         qualificationDocUrl: "",
         cvDocumentUrl: "",
+};
+
+export default function ApplyClient({
+    categories,
+}: {
+    categories: Category[];
+}) {
+    const [started, setStarted] = useState(false);
+    const [showDocumentsNotice, setShowDocumentsNotice] = useState(false);
+    const [step, setStep] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [paying, setPaying] = useState(false);
+    const [error, setError] = useState("");
+    const [loadingDraft, setLoadingDraft] = useState(true);
+    const [savedInfo, setSavedInfo] = useState("");
+
+    const [files, setFiles] = useState({
+        idDocument: null as File | null,
+        qualificationDoc: null as File | null,
+        cvDocument: null as File | null,
     });
+
+    const [formData, setFormData] = useState({ ...emptyForm });
 
     useEffect(() => {
         let active = true;
@@ -125,37 +128,37 @@ export default function ApplyClient({
             setStep(!personal ? 0 : !professional ? 1 : !documents ? 2 : 3);
             setStarted(true);
             setSavedInfo("Your saved application has been restored.");
-        }).catch(() => { /* recovery remains available by email */ });
+        }).catch(() => { if (active) setSavedInfo("Unable to restore saved progress. You can start a new application."); }).finally(() => { if (active) setLoadingDraft(false); });
         return () => { active = false; };
     }, []);
 
-    async function requestResumeLink() {
-        setResuming(true);
-        setResumeInfo("");
+    async function beginFresh() {
+        if (formData.applicationId && !window.confirm("Start a new application? Your previous saved application will remain with AHPK, but this browser will no longer resume it.")) return;
+        setSaving(true);
+        setError("");
         try {
-            const response = await fetch("/api/applications/resume/request", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: resumeEmail }),
-            });
-            const result = await response.json();
-            setResumeInfo(result.message || result.error || "Unable to send a link.");
-        } catch {
-            setResumeInfo("Unable to request a link right now.");
-        } finally { setResuming(false); }
+            await startNewApplication();
+            setFormData({ ...emptyForm });
+            setFiles({ idDocument: null, qualificationDoc: null, cvDocument: null });
+            setStep(0);
+            setSavedInfo("");
+            setStarted(false);
+            setShowDocumentsNotice(true);
+        } catch { setError("Unable to start a new application. Please try again."); }
+        finally { setSaving(false); }
     }
 
     async function saveAndExit() {
         setError("");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-            setError("Enter your email address before saving, so you can recover your application later.");
+            setError("Enter your email address before saving.");
             return;
         }
         setSaving(true);
         try {
             await saveDraft();
-            setSavedInfo("Your progress is saved. Return to this browser or request a secure email link to resume.");
+            setSavedInfo("Your progress is saved. Return using the same browser to continue.");
             setStarted(false);
-            setStep(0);
         } catch (e) { setError(e instanceof Error ? e.message : "Unable to save your application."); }
         finally { setSaving(false); }
     }
@@ -172,7 +175,7 @@ export default function ApplyClient({
 
     const isFreeCategory =
         !!selectedCategory &&
-        selectedCategory.annualFee <= 0;
+        membershipFees(selectedCategory).minor <= 0;
 
     const progress = Math.round(
         ((step + 1) / steps.length) * 100,
@@ -468,9 +471,7 @@ export default function ApplyClient({
                         applicationId,
                     );
 
-                await saveDraft(
-                    uploaded,
-                );
+                await saveDraft({ ...uploaded, applicationId });
             }
 
             setStep((current) =>
@@ -559,6 +560,8 @@ export default function ApplyClient({
         );
     }
 
+    if (loadingDraft) return <main className="p-8 text-center text-slate-600" role="status">Loading application…</main>;
+
     if (!started) {
         return (
             <main className="min-h-screen bg-white text-slate-950">
@@ -599,7 +602,7 @@ export default function ApplyClient({
                             </section>
 
                             <section className="border-t border-slate-300 pt-4">
-                                <h2 className="text-2xl font-black tracking-tight">Membership Categories &amp; Annual Fees</h2>
+                                <h2 className="text-2xl font-black tracking-tight">Membership Categories &amp; Fees</h2>
                                 <p className="mt-2 text-sm leading-6 text-slate-600">
                                     Review the membership categories and annual fees below. Select the category that best matches your qualifications and professional experience.
                                 </p>
@@ -608,7 +611,7 @@ export default function ApplyClient({
                                         <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#C8102E]" />
                                         <p className="text-sm leading-6 text-slate-800">
                                             <strong className="text-slate-950">No payment is required to apply.</strong>{" "}
-                                            The AHPK Secretariat will review your application and confirm your membership category first. If approved, you will receive instructions to pay the applicable annual fee.
+                                            The AHPK Secretariat will review your application and confirm your membership category first. If approved, you will receive instructions to pay the applicable registration and annual membership fees.
                                         </p>
                                     </div>
                                 </div>
@@ -617,7 +620,7 @@ export default function ApplyClient({
                                         {categories.map((category) => (
                                             <li key={category.id} className="text-sm leading-7 text-slate-700">
                                                 <strong className="text-slate-950">{category.name}</strong>{" — "}
-                                                {category.annualFee <= 0 ? "No annual fee" : `KES ${category.annualFee.toLocaleString()} per year`}
+                                                {`Registration: KES ${category.registrationFee.toLocaleString()} · Annual: KES ${category.annualFee.toLocaleString()} · New member: KES ${membershipFees(category).total.toLocaleString()}`}
                                                 {category.description ? <span className="block text-slate-500">{category.description}</span> : null}
                                             </li>
                                         ))}
@@ -630,16 +633,13 @@ export default function ApplyClient({
                                 </a>
                             </section>
 
-                            <section className="border-t border-slate-300 pt-4">
-                                <h2 className="text-2xl font-black tracking-tight">Continue Saved Application</h2>
-                                <p className="mt-2 text-sm text-slate-600">Already entered your details? We can send a secure one-time continuation link to your registered email.</p>
-                                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                                    <input type="email" value={resumeEmail} onChange={(event) => setResumeEmail(event.target.value)} placeholder="Your registered email" aria-label="Registered email" className="min-h-11 w-full border border-slate-300 px-3 text-sm" />
-                                    <button type="button" disabled={resuming || !resumeEmail.trim()} onClick={requestResumeLink} className="min-h-11 shrink-0 bg-slate-900 px-5 text-sm font-bold text-white disabled:opacity-50">{resuming ? "Sending..." : "Email Resume Link"}</button>
-                                </div>
-                                {resumeInfo && <p role="status" className="mt-2 text-sm text-slate-700">{resumeInfo}</p>}
-                                {savedInfo && <p role="status" className="mt-2 text-sm font-bold text-emerald-700">{savedInfo}</p>}
-                            </section>
+                            {formData.applicationId && <section className="border-t border-slate-300 pt-4">
+                                <h2 className="text-2xl font-black tracking-tight">Your Saved Application</h2>
+                                <p className="mt-2 text-sm text-slate-600">Continue where you left off on this browser, or start a new application below.</p>
+                                <button type="button" disabled={saving || loadingDraft} onClick={() => { setStarted(true); window.scrollTo({top:0}); }} className="mt-3 bg-slate-900 px-5 py-3 text-sm font-bold text-white">Continue Application</button>
+                            </section>}
+                            {savedInfo && <p role="status" className="text-sm text-emerald-700">{savedInfo}</p>}
+                            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                             <section className="border-t border-slate-300 pt-4">
                                 <h2 className="text-2xl font-black tracking-tight">How Membership Registration Works</h2>
                                 <ol className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -674,14 +674,11 @@ export default function ApplyClient({
                                 </p>
                                 <button
                                     type="button"
-                                    disabled={categories.length === 0}
-                                    onClick={() => {
-                                        setError("");
-                                        setShowDocumentsNotice(true);
-                                    }}
+                                    disabled={categories.length === 0 || loadingDraft || saving}
+                                    onClick={beginFresh}
                                     className="group mt-4 inline-flex min-h-12 items-center justify-center gap-2 bg-[#C8102E] px-7 text-sm font-black text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    Start Registration <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                                    {formData.applicationId ? "Start New Application" : "Start Registration"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                                 </button>
                             </section>
                         </article>
@@ -788,6 +785,7 @@ export default function ApplyClient({
             ===================================================== */}
             <section className="bg-white py-4 sm:py-6">
                 <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+                    <button type="button" disabled={saving || paying} onClick={beginFresh} className="mb-4 ml-4 float-right text-sm font-bold text-[#C8102E] underline">Start New Application</button>
                     <button type="button" onClick={() => { setStarted(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-[#C8102E] hover:underline">
                         <ArrowLeft className="h-4 w-4" /> View application requirements
                     </button>
@@ -1005,7 +1003,7 @@ export default function ApplyClient({
                                                     <span className="shrink-0 border border-red-200 bg-white px-3 py-1.5 text-xs font-black text-[#C8102E]">
                                                         {isFreeCategory
                                                             ? "No online fee"
-                                                            : `KES ${selectedCategory.annualFee.toLocaleString()}`}
+                                                            : `KES ${membershipFees(selectedCategory).total.toLocaleString()}`}
                                                     </span>
                                                 </div>
                                             </div>
@@ -1337,7 +1335,7 @@ export default function ApplyClient({
 
                                         <div className="py-5">
                                             <p className="text-xs font-black uppercase tracking-[0.16em] text-[#C8102E]">
-                                                Annual membership fee (only payable if approved)
+                                                Total joining fees (only payable if approved)
                                             </p>
 
                                             <p className="mt-2 text-4xl font-black tracking-tight text-slate-950 sm:text-5xl">
@@ -1345,10 +1343,11 @@ export default function ApplyClient({
                                                     KES
                                                 </span>
 
-                                                {selectedCategory?.annualFee.toLocaleString() ||
+                                                {membershipFees(selectedCategory).total.toLocaleString() ||
                                                     "0"}
                                             </p>
 
+                                            <p className="mt-2 text-sm text-slate-600">Registration: KES {membershipFees(selectedCategory).registration.toLocaleString()} · Annual membership: KES {membershipFees(selectedCategory).annual.toLocaleString()}</p>
                                             <p className="mt-3 max-w-2xl text-sm font-medium leading-7 text-slate-600">
                                                 {isFreeCategory
                                                     ? "This category does not require online payment. Complete the application to submit it for Secretariat review."
@@ -2039,10 +2038,10 @@ function ApplicationSummary({
                 />
 
                 <SummaryItem
-                    label="Annual fee"
+                    label="Total joining fees"
                     value={
                         selectedCategory
-                            ? `KES ${selectedCategory.annualFee.toLocaleString()}`
+                            ? `KES ${membershipFees(selectedCategory).total.toLocaleString()}`
                             : "KES 0"
                     }
                     highlight

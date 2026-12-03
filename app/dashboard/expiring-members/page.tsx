@@ -46,6 +46,7 @@ export default async function ExpiringMembersPage({
 
     const members = await prisma.member.findMany({
         where: {
+            archivedAt: null,
             status: "ACTIVE",
             expiryDate: {
                 gte: today,

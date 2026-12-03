@@ -65,6 +65,7 @@ export default async function DirectoryPage({ searchParams }: Props) {
             const where = {
                 status: "ACTIVE" as const,
                 isDirectoryVisible: true,
+                archivedAt: null,
                 expiryDate: { gte: new Date() },
                 OR: [
                     { fullName: { contains: query, mode: "insensitive" as const } },

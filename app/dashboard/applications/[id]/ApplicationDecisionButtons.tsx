@@ -7,6 +7,7 @@ import {
     approveApplicationForPayment,
     resendApplicationPaymentEmail,
     rejectApplication,
+    resendWelcomeEmail,
 } from "./actions";
 
 export default function ApplicationDecisionButtons({
@@ -139,7 +140,7 @@ export default function ApplicationDecisionButtons({
                 </p>
 
                 <p className="mt-1 text-xs font-semibold text-slate-500">
-                    First approve the review. Payment is requested only after review approval; final activation creates the member and certificate.
+                    Approve the review to request payment. Verified payment activates membership automatically. Use activation recovery only for previously paid applications.
                 </p>
 
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -159,7 +160,7 @@ export default function ApplicationDecisionButtons({
                                     ? "Approve Review & Request Payment"
                                     : reviewStatus === "APPROVED" && paymentStatus !== "PAID"
                                         ? "Awaiting Payment"
-                                        : "Activate Membership"}
+                                        : "Retry Membership Activation"}
                     </button>
 
                     <button
@@ -188,6 +189,7 @@ export default function ApplicationDecisionButtons({
                         {pending ? "Please wait..." : "Resend Payment Email"}
                     </button>
                 )}
+                {approved && <button type="button" disabled={pending} onClick={() => {setError("");setSuccess("");startTransition(async () => {try {const r = await resendWelcomeEmail(applicationId); if(r.ok) setSuccess(r.message || "Email sent."); else setError(r.error || "Unable to send email.");} catch {setError("Unable to send email.");}});}} className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold">Retry Welcome Email</button>}
         </div>
     );
 }

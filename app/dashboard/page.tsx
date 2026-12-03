@@ -1,3 +1,4 @@
+import { applicationFees } from "@/app/apply/membership-fees";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
@@ -22,8 +23,8 @@ export default async function DashboardPage() {
         expiringMembers,
         activeMembers,
     ] = await Promise.all([
-        prisma.member.count(),
-        prisma.membershipApplication.count(),
+        prisma.member.count({where:{archivedAt:null}}),
+        prisma.membershipApplication.count({where:{archivedAt:null}}),
         prisma.certificate.count(),
 
         prisma.membershipApplication.findMany({
@@ -31,15 +32,15 @@ export default async function DashboardPage() {
             include: { category: true },
         }),
 
-        prisma.membershipApplication.count({ where: { status: "PENDING" } }),
-        prisma.membershipApplication.count({ where: { status: "APPROVED" } }),
-        prisma.membershipApplication.count({ where: { status: "REJECTED" } }),
+        prisma.membershipApplication.count({ where: { archivedAt: null, status: "PENDING" } }),
+        prisma.membershipApplication.count({ where: { archivedAt: null, status: "APPROVED" } }),
+        prisma.membershipApplication.count({ where: { archivedAt: null, status: "REJECTED" } }),
 
         prisma.payment.findMany({ where: { status: "PAID" } }),
 
         prisma.member.count({
             where: {
-                status: "ACTIVE",
+                status: "ACTIVE", archivedAt: null,
                 expiryDate: {
                     gte: today,
                     lte: in30Days,
@@ -48,12 +49,12 @@ export default async function DashboardPage() {
         }),
 
         prisma.member.count({
-            where: { status: "ACTIVE" },
+            where: { archivedAt: null, status: "ACTIVE" },
         }),
     ]);
 
     const applicationRevenue = paidApplications.reduce(
-        (sum, app) => sum + (app.category?.annualFee || 0),
+        (sum, app) => sum + applicationFees(app).total,
         0
     );
 

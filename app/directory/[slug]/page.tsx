@@ -29,7 +29,7 @@ async function findPublicMember(slug: string) {
   const memberNumber = memberNumberFromSlug(slug);
   if (!memberNumber) return null;
   return prisma.member.findFirst({
-    where: { memberNumber, status: "ACTIVE", isDirectoryVisible: true, expiryDate: { gte: new Date() } },
+    where: { memberNumber, archivedAt: null, status: "ACTIVE", isDirectoryVisible: true, expiryDate: { gte: new Date() } },
     select: publicFields,
   });
 }

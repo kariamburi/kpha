@@ -69,6 +69,7 @@ export async function createNotificationForAllMembers(formData: FormData) {
 
     const members = await prisma.member.findMany({
         where: {
+            archivedAt: null,
             status: "ACTIVE",
         },
         select: {

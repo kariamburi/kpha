@@ -99,18 +99,18 @@ export async function POST(req: Request) {
         }
 
         if (!applicationId || (await currentDraftId()) !== applicationId) {
-            return NextResponse.json({ ok: false, error: "Please verify your email before uploading." }, { status: 403 });
+            return NextResponse.json({ ok: false, error: "Your saved session has expired. Start a new application." }, { status: 403 });
         }
         const application = await prisma.membershipApplication.findUnique({
             where: {
                 id: applicationId,
             },
             select: {
-                id: true, reviewStatus: true,
+                id: true, reviewStatus: true, archivedAt: true,
             },
         });
 
-        if (!application || application.reviewStatus !== "DRAFT") {
+        if (!application || application.archivedAt || application.reviewStatus !== "DRAFT") {
             return NextResponse.json(
                 {
                     ok: false,

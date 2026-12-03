@@ -1,0 +1,14 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getAuthUser } from "@/lib/auth";
+import { isSuperAdmin } from "@/lib/roles";
+import ArchiveButton from "../../ArchiveButton";
+export default async function ArchivedPage({searchParams}:{searchParams:Promise<{page?:string;q?:string}>}) {
+ const actor=await getAuthUser(); if(!actor||!isSuperAdmin(actor.adminRole)) redirect("/dashboard");
+ const params=await searchParams; const q=(params.q||"").trim(); const requested=Number(params.page||1); const page=Number.isSafeInteger(requested)&&requested>0?requested:1;
+ const where={archivedAt:{not:null},...(q?{OR:[{fullName:{contains:q,mode:"insensitive" as const}},{email:{contains:q,mode:"insensitive" as const}}]}:{})};
+ const count=await prisma.member.count({where}); const pages=Math.max(1,Math.ceil(count/25)); const current=Math.min(page,pages);
+ const records=await prisma.member.findMany({where,orderBy:{archivedAt:"desc"},skip:(current-1)*25,take:25,include:{category:true}});
+ return <main className="space-y-5"><Link href="/dashboard/members" className="text-sm font-bold text-[#C1121F]">← Back to members</Link><h1 className="text-2xl font-black">Archived Members</h1><p className="text-sm text-slate-600">Restore records or permanently delete eligible records. Financial and membership history is protected.</p><form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Search name or email" className="rounded-lg border p-2"/><button className="rounded-lg bg-slate-900 px-4 text-white">Search</button></form><div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full text-left text-sm"><thead className="bg-slate-100"><tr>{["Name / email","Category","Archived on","Actions"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{records.map(r=><tr key={r.id} className="border-t"><td className="p-3"><strong>{r.fullName||"Unnamed"}</strong><p className="text-xs text-slate-500">{r.email}</p></td><td className="p-3">{r.category?.name||"—"}</td><td className="p-3">{r.archivedAt?.toLocaleDateString("en-KE")}</td><td className="p-3"><div className="flex flex-wrap gap-2"><Link href={`/dashboard/members/${r.id}`} className="rounded-lg border px-3 py-2 text-xs font-bold">View</Link><ArchiveButton kind="member" id={r.id} name={r.fullName} operation="restore"/><ArchiveButton kind="member" id={r.id} name={r.fullName} operation="delete"/></div></td></tr>)}{!records.length&&<tr><td colSpan={4} className="p-6 text-center text-slate-500">No archived records found.</td></tr>}</tbody></table></div><div className="flex items-center gap-4 text-sm">{current>1&&<Link href={`?q=${encodeURIComponent(q)}&page=${current-1}`}>Previous</Link>}<span>{count} records · Page {current} of {pages}</span>{current<pages&&<Link href={`?q=${encodeURIComponent(q)}&page=${current+1}`}>Next</Link>}</div></main>;
+}

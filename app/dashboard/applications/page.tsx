@@ -1,3 +1,4 @@
+import ArchiveButton from "../ArchiveButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -8,7 +9,8 @@ import {
     isSuperAdmin,
 } from "@/lib/roles";
 
-import { deleteApplication } from "./actions";
+import { normalizeIdentity } from "@/app/apply/application-validation";
+
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 200, 350, 500] as const;
 
@@ -88,6 +90,7 @@ export default async function ApplicationsPage({
     const applications =
         await prisma.membershipApplication.findMany({
             where: {
+                archivedAt: null,
                 ...(status
                     ? {
                         status:
@@ -220,6 +223,30 @@ export default async function ApplicationsPage({
             },
         });
 
+    // Count across the entire application history, not the filtered page.
+    const identities = await prisma.membershipApplication.findMany({
+        select: { id: true, email: true, idNumber: true },
+    });
+    const byEmail = new Map<string, Set<string>>();
+    const byIdentity = new Map<string, Set<string>>();
+    function add(map: Map<string, Set<string>>, key: string, id: string) {
+        if (!key) return;
+        const ids = map.get(key) ?? new Set<string>();
+        ids.add(id);
+        map.set(key, ids);
+    }
+    for (const record of identities) {
+        add(byEmail, (record.email ?? "").trim().toLowerCase(), record.id);
+        add(byIdentity, normalizeIdentity(record.idNumber), record.id);
+    }
+    function relatedCount(record: { id: string; email: string | null; idNumber: string | null }) {
+        const ids = new Set<string>();
+        byEmail.get((record.email ?? "").trim().toLowerCase())?.forEach(id => ids.add(id));
+        byIdentity.get(normalizeIdentity(record.idNumber))?.forEach(id => ids.add(id));
+        ids.delete(record.id);
+        return ids.size;
+    }
+
     const totalApplications =
         applications.length;
 
@@ -347,6 +374,7 @@ export default async function ApplicationsPage({
 
     return (
         <div className="space-y-4">
+            {isSuperAdmin(user.adminRole) && <Link className="inline-block rounded-lg border bg-white px-4 py-2 text-sm font-bold" href="/dashboard/applications/archived">Archived Applications</Link>}
             {/* =====================================================
                 FILTERS
             ===================================================== */}
@@ -643,6 +671,7 @@ export default async function ApplicationsPage({
                                                             "-"}
                                                     </p>
                                                 </Link>
+                                                {relatedCount(app) > 0 && <p className="mt-1 text-[11px] font-bold text-amber-800" title="Other applications with matching email or ID/passport">Possible duplicate · {relatedCount(app)} other</p>}
                                             </td>
 
                                             <td className="whitespace-nowrap px-2 py-2 text-slate-600">
@@ -689,26 +718,7 @@ export default async function ApplicationsPage({
                                                     {isSuperAdmin(
                                                         user.adminRole,
                                                     ) ? (
-                                                        <form
-                                                            action={
-                                                                deleteApplication
-                                                            }
-                                                        >
-                                                            <input
-                                                                type="hidden"
-                                                                name="id"
-                                                                value={
-                                                                    app.id
-                                                                }
-                                                            />
-
-                                                            <button
-                                                                type="submit"
-                                                                className="cursor-pointer rounded-xl bg-red-600 px-3 py-2 text-xs font-black text-white transition hover:bg-red-700"
-                                                            >
-                                                                Delete
-                                                            </button>
-                                                        </form>
+                                                        <ArchiveButton kind="application" id={app.id} name={app.fullName} operation="archive" />
                                                     ) : null}
                                                 </div>
                                             </td>

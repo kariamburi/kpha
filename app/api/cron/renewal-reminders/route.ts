@@ -35,7 +35,7 @@ export async function GET(req: Request) {
 
         const members = await prisma.member.findMany({
             where: {
-                status: "ACTIVE",
+                status: "ACTIVE", archivedAt: null,
                 expiryDate: {
                     gte: start,
                     lte: end,

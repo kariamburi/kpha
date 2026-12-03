@@ -1,3 +1,4 @@
+import { readFee } from "@/app/apply/membership-fees";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import SettingsCategoryClient from "./SettingsCategoryClient";
@@ -81,6 +82,7 @@ async function saveSystemSettings(formData: FormData) {
     });
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 async function saveCertificateSettings(formData: FormData) {
@@ -122,6 +124,7 @@ async function saveCertificateSettings(formData: FormData) {
     });
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 async function addCategory(formData: FormData) {
@@ -133,12 +136,14 @@ async function addCategory(formData: FormData) {
         data: {
             name: String(formData.get("name") || "").trim(),
             description: String(formData.get("description") || "").trim(),
-            annualFee: Number(formData.get("annualFee") || 0),
+            annualFee: readFee(formData, "annualFee"),
+            registrationFee: readFee(formData, "registrationFee"),
             active: true,
         },
     });
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 async function updateCategory(formData: FormData) {
@@ -151,11 +156,13 @@ async function updateCategory(formData: FormData) {
         data: {
             name: String(formData.get("name") || "").trim(),
             description: String(formData.get("description") || "").trim(),
-            annualFee: Number(formData.get("annualFee") || 0),
+            annualFee: readFee(formData, "annualFee"),
+            registrationFee: readFee(formData, "registrationFee"),
         },
     });
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 async function toggleCategory(formData: FormData) {
@@ -172,6 +179,7 @@ async function toggleCategory(formData: FormData) {
     });
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 async function deleteCategory(formData: FormData) {
@@ -203,6 +211,7 @@ async function deleteCategory(formData: FormData) {
     }
 
     revalidatePath("/dashboard/settings");
+    revalidatePath("/apply");
 }
 
 export default async function SettingsPage() {

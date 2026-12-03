@@ -1,3 +1,4 @@
+import ArchiveButton from "../ArchiveButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -11,7 +12,6 @@ import {
 import AddMemberButton from "./AddMemberButton";
 import {
     createMember,
-    deleteMember,
 } from "./actions";
 
 const PAGE_SIZE = 10;
@@ -129,6 +129,7 @@ export default async function MembersPage({
     const members =
         await prisma.member.findMany({
             where: {
+                archivedAt: null,
                 ...(category
                     ? {
                         categoryId:
@@ -333,7 +334,8 @@ export default async function MembersPage({
     );
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4">
+            {isSuperAdmin(user.adminRole) && <Link className="inline-block rounded-lg border bg-white px-4 py-2 text-sm font-bold" href="/dashboard/members/archived">Archived Members</Link>}
             {/* =====================================================
                 HEADER
             ===================================================== */}
@@ -645,26 +647,7 @@ export default async function MembersPage({
                                                     {isSuperAdmin(
                                                         user.adminRole,
                                                     ) && (
-                                                            <form
-                                                                action={
-                                                                    deleteMember
-                                                                }
-                                                            >
-                                                                <input
-                                                                    type="hidden"
-                                                                    name="id"
-                                                                    value={
-                                                                        member.id
-                                                                    }
-                                                                />
-
-                                                                <button
-                                                                    type="submit"
-                                                                    className="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-red-700"
-                                                                >
-                                                                    Delete
-                                                                </button>
-                                                            </form>
+                                                            <ArchiveButton kind="member" id={member.id} name={member.fullName} operation="archive" />
                                                         )}
                                                 </div>
                                             </td>

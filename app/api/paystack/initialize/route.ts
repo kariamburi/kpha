@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { applicationFees } from "@/app/apply/membership-fees";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -33,7 +35,7 @@ export async function POST(req: Request) {
             });
 
         if (
-            !application ||
+            !application || application.archivedAt ||
             !application.category
         ) {
             return NextResponse.json(
@@ -137,11 +139,8 @@ export async function POST(req: Request) {
          * =====================================================
          */
 
-        const amount =
-            Math.round(
-                application.category
-                    .annualFee * 100,
-            );
+        const fees = applicationFees(application);
+        const amount = fees.minor;
 
         /*
          * Free categories should not reach Paystack.
@@ -207,6 +206,12 @@ export async function POST(req: Request) {
          * =====================================================
          */
 
+        const reference = `AHPK-${randomUUID()}`;
+        const reserved = await prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(620261203)`;
+            return tx.membershipApplication.updateMany({where:{id:application.id,archivedAt:null,reviewStatus:"APPROVED",paymentStatus:{not:"PAID"},paymentReference:null},data:{paymentReference:reference,paymentStatus:"PENDING",quotedRegistrationFee:fees.registration,quotedAnnualFee:fees.annual}});
+        });
+        if (!reserved.count) return NextResponse.json({ok:false,error:"An existing checkout or archived application prevents starting a new payment. Contact AHPK to reconcile the previous checkout."},{status:409});
         const res =
             await fetch(
                 "https://api.paystack.co/transaction/initialize",
@@ -228,6 +233,7 @@ export async function POST(req: Request) {
                                 application.email,
 
                             amount,
+                            reference,
 
                             currency:
                                 "KES",
@@ -285,21 +291,7 @@ export async function POST(req: Request) {
          * =====================================================
          */
 
-        await prisma.membershipApplication.update({
-            where: {
-                id:
-                    application.id,
-            },
-
-            data: {
-                paymentReference:
-                    data.data
-                        .reference,
-
-                paymentStatus:
-                    "PENDING",
-            },
-        });
+        if (data.data?.reference !== reference || !data.data?.authorization_url) throw new Error("Unexpected gateway reference");
 
         return NextResponse.json({
             ok: true,

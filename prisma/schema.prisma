@@ -101,6 +101,7 @@ model MembershipCategory {
   name        String  @unique
   description String?
   annualFee   Float
+  registrationFee Float @default(0)
   active      Boolean @default(true)
 
   members      Member[]
@@ -111,6 +112,9 @@ model MembershipCategory {
 }
 
 model MembershipApplication {
+  archivedAt DateTime?
+  archivedBy String?
+  @@index([archivedAt])
   id String @id @default(cuid())
 
   userId     String?
@@ -140,6 +144,11 @@ model MembershipApplication {
   qualificationDocUrl String?
   cvDocumentUrl       String?
 
+  activatedMemberId String?
+  welcomeEmailSentAt DateTime?
+  welcomeEmailClaimedAt DateTime?
+  quotedRegistrationFee Float?
+  quotedAnnualFee Float?
   paymentReference String?
   paymentStatus    PaymentStatus @default(PENDING)
 
@@ -161,6 +170,9 @@ model MembershipApplication {
 }
 
 model Member {
+  archivedAt DateTime?
+  archivedBy String?
+  @@index([archivedAt])
   id     String  @id @default(cuid())
   userId String? @unique
 

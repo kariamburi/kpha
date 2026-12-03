@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { currentDraftId, setDraftSession } from "@/lib/application-draft-session";
 import { missingApplicationRequirements, normalizeIdentity } from "./application-validation";
@@ -41,31 +42,18 @@ export async function saveApplicationDraft(
         const authorizedDraftId = await currentDraftId();
         if (payload.applicationId) {
             if (authorizedDraftId !== payload.applicationId) {
-                return { ok: false, error: "Your draft session has expired. Use Continue Saved Application to verify your email." };
+                return { ok: false, error: "Your saved session has expired. Start a new application." };
             }
             const current = await prisma.membershipApplication.findUnique({
                 where: { id: payload.applicationId },
-                select: { paymentStatus: true, reviewStatus: true },
+                select: { paymentStatus: true, reviewStatus: true, archivedAt: true },
             });
-            if (!current) return { ok: false, error: "Application not found." };
+            if (!current || current.archivedAt) return { ok: false, error: "Application not found." };
             if (current.reviewStatus !== "DRAFT") {
                 return { ok: false, error: "This application has already been submitted and cannot be edited." };
             }
-        } else {
-            // Preliminary protection only: add a DB uniqueness constraint.
-            // Never automatically return an existing application's ID to an unauthenticated user.
-            const id = normalizeIdentity(payload.data.idNumber);
-            const email = (payload.data.email || "").trim().toLowerCase();
-            const existing = await prisma.membershipApplication.findFirst({
-                where: { OR: [
-                    ...(id ? [{ idNumber: { equals: id } }] : []),
-                    ...(email ? [{ email: { equals: email } }] : []),
-                ] }, select: { id: true },
-            });
-            if (existing) {
-                return { ok: false, error: "An application already exists with these details. Use Continue Saved Application to recover your draft by email." };
-            }
         }
+        // Repeat applications are intentional; only the signed session may edit a draft.
 
         const consent =
             Boolean(
@@ -201,6 +189,7 @@ export async function saveApplicationDraft(
                     where: {
                         id:
                             payload.applicationId,
+                        reviewStatus: "DRAFT", archivedAt: null,
                     },
 
                     data,
@@ -254,12 +243,12 @@ export async function saveApplicationDraft(
 
 /** Applicant submits for review. Payment is deliberately not collected here. */
 export async function submitApplication(applicationId: string) {
-    if ((await currentDraftId()) !== applicationId) return { ok: false, error: "Please verify your email to continue this application." };
+    if ((await currentDraftId()) !== applicationId) return { ok: false, error: "Your saved session has expired. Start a new application." };
     if (!applicationId) return { ok: false, error: "Application reference is required." };
     const application = await prisma.membershipApplication.findUnique({
         where: { id: applicationId }, include: { category: true },
     });
-    if (!application?.category) return { ok: false, error: "Application or membership category not found." };
+    if (!application?.category || application.archivedAt) return { ok: false, error: "Application or membership category not found." };
     if (application.reviewStatus === "SUBMITTED" || application.reviewStatus === "APPROVED") {
         return { ok: true, applicationId };
     }
@@ -267,7 +256,7 @@ export async function submitApplication(applicationId: string) {
     const missing = missingApplicationRequirements(application);
     if (missing.length) return { ok: false, error: `Complete these requirements: ${missing.join(", ")}.` };
     const result = await prisma.membershipApplication.updateMany({
-        where: { id: applicationId, reviewStatus: "DRAFT" },
+        where: { id: applicationId, reviewStatus: "DRAFT", archivedAt: null },
         data: { reviewStatus: "SUBMITTED", submittedAt: new Date(), consentedAt: application.consentedAt ?? new Date() },
     });
     if (result.count !== 1) return { ok: false, error: "Application submission state changed. Please contact AHPK." };
@@ -294,12 +283,18 @@ export async function getMyApplicationDraft() {
     const draft = await prisma.membershipApplication.findUnique({
         where: { id },
         select: {
-            id: true, reviewStatus: true, fullName: true, email: true, phone: true,
+            id: true, reviewStatus: true, archivedAt: true, fullName: true, email: true, phone: true,
             idNumber: true, categoryId: true, qualification: true, institution: true,
             position: true, employer: true, experience: true, dataProtectionConsent: true,
             idDocumentUrl: true, qualificationDocUrl: true, cvDocumentUrl: true,
         },
     });
-    if (!draft || draft.reviewStatus !== "DRAFT") return null;
+    if (!draft || draft.archivedAt || draft.reviewStatus !== "DRAFT") return null;
     return { ...draft, applicationId: draft.id };
+}
+
+/** Forget only this browser session; preserve the existing application for admin review. */
+export async function startNewApplication() {
+    (await cookies()).delete("ahpk_application_draft");
+    return { ok: true };
 }

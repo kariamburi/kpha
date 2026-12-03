@@ -42,7 +42,7 @@ export async function sendMemberLoginOtp(formData: FormData) {
     // Current membership category may legitimately differ from the
     // applicant's original category. Don't reject on category mismatch.
     const member = await prisma.member.findFirst({
-        where: { email: { equals: email, mode: "insensitive" } },
+        where: { archivedAt: null, email: { equals: email, mode: "insensitive" } },
         orderBy: { createdAt: "desc" },
     });
 

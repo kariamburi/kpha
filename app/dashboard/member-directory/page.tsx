@@ -31,6 +31,7 @@ export default async function AdminMemberDirectoryPage({
 
     const members = await prisma.member.findMany({
         where: {
+            archivedAt: null,
             OR: q
                 ? [
                     { fullName: { contains: q, mode: "insensitive" } },

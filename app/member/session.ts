@@ -1,9 +1,12 @@
+import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 const MEMBER_SESSION_COOKIE = "ahpk_member_session";
 
 export async function setMemberSession(memberId: string) {
+    const member = await prisma.member.findUnique({where:{id:memberId},select:{archivedAt:true}});
+    if (!member || member.archivedAt) redirect("/member/login?error=not-found");
     const cookieStore = await cookies();
 
     cookieStore.set(MEMBER_SESSION_COOKIE, memberId, {
@@ -17,7 +20,10 @@ export async function setMemberSession(memberId: string) {
 
 export async function getMemberSession() {
     const cookieStore = await cookies();
-    return cookieStore.get(MEMBER_SESSION_COOKIE)?.value || null;
+    const id = cookieStore.get(MEMBER_SESSION_COOKIE)?.value;
+    if (!id) return null;
+    const member = await prisma.member.findUnique({where:{id},select:{archivedAt:true}});
+    return member && !member.archivedAt ? id : null;
 }
 
 export async function requireMemberSession() {
